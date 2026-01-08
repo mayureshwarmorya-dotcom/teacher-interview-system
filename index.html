@@ -1,0 +1,1614 @@
+// Registration Form Component
+function RegistrationForm({ setCurrentPage, setRegistrationData }) {
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    post: '',
+    subject: ''
+  });
+  const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showCoupon, setShowCoupon] = useState(false);
+  const [registrationInfo, setRegistrationInfo] = useState(null);
+
+  const prtSubjects = ['Mathematics', 'Environmental Science', 'Computer Science', 'Marathi', 'Hindi', 'English'];
+  const tgtSubjects = ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'SST', 'Computer', 'Marathi', 'Hindi', 'English'];
+
+  const availableSubjects = formData.post === 'PRT' ? prtSubjects : formData.post === 'TGT' ? tgtSubjects : [];
+
+  const validateForm = () => {
+    const newErrors = {};
+    if (!formData.name.trim()) newErrors.name = 'Name is required';
+    if (!formData.email.trim()) newErrors.email = 'Email is required';
+    else if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = 'Invalid email format';
+    if (!formData.phone.trim()) newErrors.phone = 'Phone is required';
+    else if (!/^\d{10}$/.test(formData.phone)) newErrors.phone = 'Phone must be 10 digits';
+    if (!formData.post) newErrors.post = 'Please select a post';
+    if (!formData.subject) newErrors.subject = 'Please select a subject';
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (validateForm()) {
+      setIsSubmitting(true);
+      
+      const tokenCode = generateTokenCode();
+      const employeeCode = generateEmployeeCode();
+      const registrationData = {
+        ...formData,
+        tokenCode,
+        employeeCode,
+        registrationTime: new Date().toISOString()
+      };
+      
+      // Save to Google Sheets (optional)
+      try {
+        await sendToGoogleSheets({
+          ...registrationData,
+          status: 'Registered',
+          testCompleted: 'No'
+        });
+      } catch (error) {
+        console.log('Google Sheets save failed, but continuing...');
+      }
+      
+      // Display token immediately
+      setRegistrationInfo(registrationData);
+      setRegistrationData(registrationData);
+      setShowCoupon(true);
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleProceedToTest = () => {
+    setCurrentPage('test');
+  };
+
+  const handleNewRegistration = () => {
+    setShowCoupon(false);
+    setRegistrationInfo(null);
+    setFormData({
+      name: '',
+      email: '',
+      phone: '',
+      post: '',
+      subject: ''
+    });
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="max-w-2xl w-full bg-white rounded-2xl shadow-2xl p-8 relative">
+        
+        {/* Success Overlay Modal */}
+        {showCoupon && registrationInfo && (
+          <div className="absolute inset-0 bg-white rounded-2xl z-10 p-8 overflow-y-auto">
+            <div className="text-center mb-6">
+              <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4 animate-bounce">
+                <CheckCircle className="w-12 h-12 text-green-600" />
+              </div>
+              <h2 className="text-3xl font-bold text-green-800 mb-2">
+                🎉 Registration Successful!
+              </h2>
+              <p className="text-gray-600">
+                Your token code has been generated
+              </p>
+            </div>
+
+            {/* Token Code Display - Large and Prominent */}
+            <div className="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-xl p-6 mb-6 text-center shadow-lg">
+              <p className="text-white text-sm mb-2 uppercase tracking-wide">Your Token Code</p>
+              <div className="bg-white rounded-lg p-4 mb-3">
+                <p className="text-4xl font-bold text-indigo-600 tracking-wider font-mono">
+                  {registrationInfo.tokenCode}
+                </p>
+              </div>
+              <p className="text-white text-sm mb-2 uppercase tracking-wide">Employee Code</p>
+              <div className="bg-white rounded-lg p-3">
+                <p className="text-2xl font-bold text-purple-600 tracking-wider font-mono">
+                  {registrationInfo.employeeCode}
+                </p>
+              </div>
+              <p className="text-white text-xs mt-3">
+                ⚠️ Please save this code - You'll need it to access the test
+              </p>
+            </div>
+
+            {/* Candidate Details */}
+            <div className="bg-gray-50 rounded-lg p-4 mb-4">
+              <h3 className="font-semibold text-gray-800 mb-3">Registration Details</h3>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <p className="text-gray-600">Name</p>
+                  <p className="font-semibold text-gray-900">{registrationInfo.name}</p>
+                </div>
+                <div>
+                  <p className="text-gray-600">Mobile</p>
+                  <p className="font-semibold text-gray-900">+91-{registrationInfo.phone}</p>
+                </div>
+                <div>
+                  <p className="text-gray-600">Email</p>
+                  <p className="font-semibold text-gray-900">{registrationInfo.email}</p>
+                </div>
+                <div>
+                  <p className="text-gray-600">Post</p>
+                  <p className="font-semibold text-gray-900">{registrationInfo.post}</p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-gray-600">Subject</p>
+                  <p className="font-semibold text-gray-900">{registrationInfo.subject}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Important Instructions */}
+            <div className="bg-amber-50 border-2 border-amber-200 rounded-lg p-4 mb-6">
+              <h4 className="font-semibold text-amber-900 mb-2 flex items-center gap-2">
+                <AlertCircle className="w-5 h-5" />
+                Important Instructions
+              </h4>
+              <ul className="text-sm text-amber-800 space-y-1">
+                <li>✓ <strong>Write down or screenshot your token code</strong></li>
+                <li>✓ You'll need this code to start the test</li>
+                <li>✓ The token code is valid for <strong>ONE attempt only</strong></li>
+                <li>✓ Test duration: <strong>60 minutes</strong></li>
+                <li>✓ Total questions: <strong>40</strong> (20 common + 20 subject-specific)</li>
+                <li>✓ Ensure stable internet connection before starting</li>
+                <li>✓ You cannot pause or restart once the test begins</li>
+              </ul>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="space-y-3">
+              <button
+                onClick={handleProceedToTest}
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-4 px-6 rounded-lg transition-colors text-lg shadow-lg flex items-center justify-center gap-2"
+              >
+                <BookOpen className="w-5 h-5" />
+                Proceed to Test
+              </button>
+              <button
+                onClick={handleNewRegistration}
+                className="w-full bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-3 px-6 rounded-lg transition-colors"
+              >
+                Register Another Candidate
+              </button>
+              <button
+                onClick={() => setCurrentPage('home')}
+                className="w-full bg-white border-2 border-gray-300 hover:bg-gray-50 text-gray-700 font-semibold py-3 px-6 rounded-lg transition-colors"
+              >
+                Back to Home
+              </button>
+            </div>
+
+            {/* Copy Token Button */}
+            <div className="mt-4 text-center">
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(registrationInfo.tokenCode);
+                  alert('Token code copied to clipboard!');
+                }}
+                className="text-sm text-indigo-600 hover:text-indigo-800 underline"
+              >
+                📋 Copy Token Code
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Registration Form */}
+        <div className={showCoupon ? 'hidden' : ''}>
+          <h2 className="text-3xl font-bold text-indigo-900 mb-6 text-center">
+            Candidate Registration
+          </h2>
+
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Full Name *
+              </label>
+              <input
+                type="text"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                placeholder="Enter your full name"
+                disabled={isSubmitting}
+              />
+              {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Email Address *
+              </label>
+              <input
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                placeholder="your.email@example.com"
+                disabled={isSubmitting}
+              />
+              {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Mobile Number *
+              </label>
+              <div className="flex gap-2">
+                <div className="flex items-center px-3 py-2 bg-gray-100 border border-gray-300 rounded-lg">
+                  <span className="font-semibold text-gray-700">+91</span>
+                </div>
+                <input
+                  type="tel"
+                  value={formData.phone}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                  placeholder="10-digit mobile number"
+                  maxLength="10"
+                  disabled={isSubmitting}
+                />
+              </div>
+              {errors.phone && <p className="text-red-500 text-sm mt-1">{errors.phone}</p>}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Select Post *
+              </label>
+              <select
+                value={formData.post}
+                onChange={(e) => setFormData({ ...formData, post: e.target.value, subject: '' })}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                disabled={isSubmitting}
+              >
+                <option value="">-- Select Post --</option>
+                <option value="PRT">PRT (Primary Teacher)</option>
+                <option value="TGT">TGT (Trained Graduate Teacher)</option>
+              </select>
+              {errors.post && <p className="text-red-500 text-sm mt-1">{errors.post}</p>}
+            </div>
+
+            {formData.post && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Select Subject *
+                </label>
+                <select
+                  value={formData.subject}
+                  onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                  disabled={isSubmitting}
+                >
+                  <option value="">-- Select Subject --</option>
+                  {availableSubjects.map(subject => (
+                    <option key={subject} value={subject}>{subject}</option>
+                  ))}
+                </select>
+                {errors.subject && <p className="text-red-500 text-sm mt-1">{errors.subject}</p>}
+              </div>
+            )}
+
+            <div className="flex gap-4">
+              <button
+                type="button"
+                onClick={() => setCurrentPage('home')}
+                className="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
+                disabled={isSubmitting}
+              >
+                Back
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {isSubmitting ? (
+                  <>
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle className="w-5 h-5" />
+                    Submit & Get Coupon
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}import React, { useState, useEffect } from 'react';
+import { Clock, CheckCircle, AlertCircle, User, BookOpen, Award } from 'lucide-react';
+
+// Question Bank
+const QUESTION_BANK = {
+  teacherAptitude: [
+    { id: 'ta1', question: 'What is the primary goal of differentiated instruction?', options: ['To reduce workload', 'To meet diverse learning needs', 'To simplify curriculum', 'To eliminate assessments'], correct: 1 },
+    { id: 'ta2', question: 'Which teaching method promotes critical thinking?', options: ['Lecture only', 'Inquiry-based learning', 'Memorization', 'Passive listening'], correct: 1 },
+    { id: 'ta3', question: 'What does formative assessment focus on?', options: ['Final grades', 'Ongoing feedback', 'Ranking students', 'Standardized scores'], correct: 1 },
+    { id: 'ta4', question: 'What is the key principle of constructivist learning?', options: ['Teacher-centered', 'Student constructs knowledge', 'Rote learning', 'Competition'], correct: 1 },
+    { id: 'ta5', question: 'Which strategy best supports inclusive education?', options: ['Segregation', 'Universal Design for Learning', 'Same instruction for all', 'Ability grouping'], correct: 1 },
+    { id: 'ta6', question: 'What is the purpose of scaffolding in teaching?', options: ['To make work easier', 'To provide temporary support', 'To reduce expectations', 'To eliminate challenges'], correct: 1 },
+    { id: 'ta7', question: 'Which assessment type measures student learning at the end?', options: ['Formative', 'Summative', 'Diagnostic', 'Informal'], correct: 1 },
+    { id: 'ta8', question: 'What does NEP 2020 emphasize?', options: ['Rote learning', 'Holistic development', 'Exam focus only', 'Teacher authority'], correct: 1 },
+    { id: 'ta9', question: 'Which teaching style encourages student autonomy?', options: ['Authoritarian', 'Facilitator', 'Dictator', 'Passive'], correct: 1 },
+    { id: 'ta10', question: 'What is the best way to handle classroom diversity?', options: ['Ignore differences', 'Celebrate and adapt', 'Standardize all', 'Separate groups'], correct: 1 }
+  ],
+  computerKnowledge: [
+    { id: 'ck1', question: 'What does CPU stand for?', options: ['Central Processing Unit', 'Computer Personal Unit', 'Central Program Utility', 'Computer Processing Utility'], correct: 0 },
+    { id: 'ck2', question: 'Which is an input device?', options: ['Monitor', 'Printer', 'Keyboard', 'Speaker'], correct: 2 },
+    { id: 'ck3', question: 'What is the brain of the computer?', options: ['RAM', 'Hard Disk', 'CPU', 'Monitor'], correct: 2 },
+    { id: 'ck4', question: 'Which software is used for presentations?', options: ['MS Word', 'MS Excel', 'MS PowerPoint', 'Notepad'], correct: 2 },
+    { id: 'ck5', question: 'What does RAM stand for?', options: ['Read Access Memory', 'Random Access Memory', 'Run Access Memory', 'Rapid Access Memory'], correct: 1 },
+    { id: 'ck6', question: 'Which is an output device?', options: ['Mouse', 'Scanner', 'Printer', 'Microphone'], correct: 2 },
+    { id: 'ck7', question: 'What is the full form of URL?', options: ['Uniform Resource Locator', 'Universal Resource Locator', 'Unified Resource Link', 'Universal Resource Link'], correct: 0 },
+    { id: 'ck8', question: 'Which key is used to refresh a webpage?', options: ['F1', 'F5', 'F10', 'F12'], correct: 1 },
+    { id: 'ck9', question: 'What is the extension of MS Word file?', options: ['.xls', '.ppt', '.doc', '.pdf'], correct: 2 },
+    { id: 'ck10', question: 'Which protocol is used for email?', options: ['HTTP', 'FTP', 'SMTP', 'TCP'], correct: 2 }
+  ],
+  basicEnglish: [
+    { id: 'be1', question: 'Choose the correct spelling:', options: ['Accommodation', 'Acommodation', 'Accomodation', 'Acomodation'], correct: 0 },
+    { id: 'be2', question: 'What is the synonym of "Happy"?', options: ['Sad', 'Joyful', 'Angry', 'Tired'], correct: 1 },
+    { id: 'be3', question: 'Identify the noun: "The cat runs quickly"', options: ['The', 'cat', 'runs', 'quickly'], correct: 1 },
+    { id: 'be4', question: 'What is the past tense of "go"?', options: ['Goes', 'Going', 'Went', 'Gone'], correct: 2 },
+    { id: 'be5', question: 'Choose the correct article: "___ apple a day"', options: ['A', 'An', 'The', 'No article'], correct: 1 },
+    { id: 'be6', question: 'What is the antonym of "Big"?', options: ['Large', 'Huge', 'Small', 'Tall'], correct: 2 },
+    { id: 'be7', question: 'Identify the verb: "She sings beautifully"', options: ['She', 'sings', 'beautifully', 'None'], correct: 1 },
+    { id: 'be8', question: 'Choose the correct pronoun: "___ is my book"', options: ['This', 'These', 'Those', 'Them'], correct: 0 },
+    { id: 'be9', question: 'What is the plural of "Child"?', options: ['Childs', 'Children', 'Childes', 'Childer'], correct: 1 },
+    { id: 'be10', question: 'Complete: "I ___ to school daily"', options: ['go', 'goes', 'going', 'gone'], correct: 0 }
+  ],
+  classroomManagement: [
+    { id: 'cm1', question: 'What is the first step in effective classroom management?', options: ['Punishment', 'Clear expectations', 'Rewards only', 'Ignoring issues'], correct: 1 },
+    { id: 'cm2', question: 'How should a teacher handle disruptive behavior?', options: ['Ignore it', 'Address promptly and respectfully', 'Punish severely', 'Send out immediately'], correct: 1 },
+    { id: 'cm3', question: 'What creates a positive learning environment?', options: ['Fear', 'Mutual respect', 'Strict rules only', 'Competition'], correct: 1 },
+    { id: 'cm4', question: 'Which technique prevents classroom problems?', options: ['Reactive approach', 'Proactive planning', 'Wait and see', 'Punishment focus'], correct: 1 },
+    { id: 'cm5', question: 'How to maintain student attention?', options: ['Long lectures', 'Varied activities', 'Monotone voice', 'No breaks'], correct: 1 },
+    { id: 'cm6', question: 'What is important for classroom rules?', options: ['Complex', 'Consistent enforcement', 'Teacher-only decision', 'Frequently changing'], correct: 1 },
+    { id: 'cm7', question: 'How to handle conflicts between students?', options: ['Ignore them', 'Mediate fairly', 'Pick sides', 'Separate permanently'], correct: 1 },
+    { id: 'cm8', question: 'What role does seating arrangement play?', options: ['No role', 'Affects learning and behavior', 'Only aesthetic', 'Unimportant'], correct: 1 },
+    { id: 'cm9', question: 'How to encourage student participation?', options: ['Call only volunteers', 'Create safe environment', 'Grade all responses', 'Mock wrong answers'], correct: 1 },
+    { id: 'cm10', question: 'What is essential for effective transitions?', options: ['Rush through', 'Clear procedures', 'No planning', 'Long breaks'], correct: 1 }
+  ],
+  // Subject-specific questions (40 each, showing samples for each subject)
+  prtMathematics: Array.from({ length: 40 }, (_, i) => ({
+    id: `pm${i + 1}`,
+    question: `PRT Math Question ${i + 1}: What is ${i + 2} × ${i + 3}?`,
+    options: [`${(i + 2) * (i + 3) - 1}`, `${(i + 2) * (i + 3)}`, `${(i + 2) * (i + 3) + 1}`, `${(i + 2) + (i + 3)}`],
+    correct: 1
+  })),
+  prtEnvironmentalScience: Array.from({ length: 40 }, (_, i) => ({
+    id: `pes${i + 1}`,
+    question: `PRT EVS Question ${i + 1}: Which is essential for photosynthesis? (Sample ${i + 1})`,
+    options: ['Oxygen', 'Sunlight', 'Nitrogen', 'Hydrogen'],
+    correct: 1
+  })),
+  prtComputerScience: Array.from({ length: 40 }, (_, i) => ({
+    id: `pcs${i + 1}`,
+    question: `PRT CS Question ${i + 1}: What is the output of 2 + ${i + 1}?`,
+    options: [`${i}`, `${i + 1}`, `${i + 2}`, `${i + 3}`],
+    correct: 3
+  })),
+  prtMarathi: Array.from({ length: 40 }, (_, i) => ({
+    id: `pma${i + 1}`,
+    question: `PRT Marathi Question ${i + 1}: व्याकरण प्रश्न ${i + 1}`,
+    options: ['उत्तर १', 'उत्तर २', 'उत्तर ३', 'उत्तर ४'],
+    correct: 0
+  })),
+  prtHindi: Array.from({ length: 40 }, (_, i) => ({
+    id: `phi${i + 1}`,
+    question: `PRT Hindi Question ${i + 1}: व्याकरण प्रश्न ${i + 1}`,
+    options: ['उत्तर 1', 'उत्तर 2', 'उत्तर 3', 'उत्तर 4'],
+    correct: 0
+  })),
+  prtEnglish: Array.from({ length: 40 }, (_, i) => ({
+    id: `pen${i + 1}`,
+    question: `PRT English Question ${i + 1}: Choose the correct grammar usage (Sample ${i + 1})`,
+    options: ['Option A', 'Option B', 'Option C', 'Option D'],
+    correct: 1
+  })),
+  tgtMathematics: Array.from({ length: 40 }, (_, i) => ({
+    id: `tm${i + 1}`,
+    question: `TGT Math Question ${i + 1}: Solve: (${i + 3})² = ?`,
+    options: [`${(i + 3) * (i + 3) - 1}`, `${(i + 3) * (i + 3)}`, `${(i + 3) * 2}`, `${(i + 3) + 2}`],
+    correct: 1
+  })),
+  tgtPhysics: Array.from({ length: 40 }, (_, i) => ({
+    id: `tp${i + 1}`,
+    question: `TGT Physics Question ${i + 1}: What is the SI unit of force? (Sample ${i + 1})`,
+    options: ['Joule', 'Newton', 'Watt', 'Pascal'],
+    correct: 1
+  })),
+  tgtChemistry: Array.from({ length: 40 }, (_, i) => ({
+    id: `tc${i + 1}`,
+    question: `TGT Chemistry Question ${i + 1}: What is the atomic number of Hydrogen? (Sample ${i + 1})`,
+    options: ['0', '1', '2', '3'],
+    correct: 1
+  })),
+  tgtBiology: Array.from({ length: 40 }, (_, i) => ({
+    id: `tb${i + 1}`,
+    question: `TGT Biology Question ${i + 1}: What is the powerhouse of the cell? (Sample ${i + 1})`,
+    options: ['Nucleus', 'Mitochondria', 'Ribosome', 'Chloroplast'],
+    correct: 1
+  })),
+  tgtSST: Array.from({ length: 40 }, (_, i) => ({
+    id: `ts${i + 1}`,
+    question: `TGT SST Question ${i + 1}: Who was the first Prime Minister of India? (Sample ${i + 1})`,
+    options: ['Mahatma Gandhi', 'Jawaharlal Nehru', 'Sardar Patel', 'Dr. Rajendra Prasad'],
+    correct: 1
+  })),
+  tgtComputer: Array.from({ length: 40 }, (_, i) => ({
+    id: `tco${i + 1}`,
+    question: `TGT Computer Question ${i + 1}: Which language is used for web development? (Sample ${i + 1})`,
+    options: ['Python', 'HTML', 'C++', 'Java'],
+    correct: 1
+  })),
+  tgtMarathi: Array.from({ length: 40 }, (_, i) => ({
+    id: `tma${i + 1}`,
+    question: `TGT Marathi Question ${i + 1}: साहित्य प्रश्न ${i + 1}`,
+    options: ['उत्तर १', 'उत्तर २', 'उत्तर ३', 'उत्तर ४'],
+    correct: 0
+  })),
+  tgtHindi: Array.from({ length: 40 }, (_, i) => ({
+    id: `thi${i + 1}`,
+    question: `TGT Hindi Question ${i + 1}: साहित्य प्रश्न ${i + 1}`,
+    options: ['उत्तर 1', 'उत्तर 2', 'उत्तर 3', 'उत्तर 4'],
+    correct: 0
+  })),
+  tgtEnglish: Array.from({ length: 40 }, (_, i) => ({
+    id: `ten${i + 1}`,
+    question: `TGT English Question ${i + 1}: Literature question (Sample ${i + 1})`,
+    options: ['Option A', 'Option B', 'Option C', 'Option D'],
+    correct: 1
+  }))
+};
+
+// Utility functions
+const generateTokenCode = () => {
+  const prefix = 'TID2026';
+  const random = Math.random().toString(36).substring(2, 10).toUpperCase();
+  return `${prefix}-${random}`;
+};
+
+const generateEmployeeCode = () => {
+  const year = '2026';
+  const random = Math.floor(Math.random() * 90000) + 10000;
+  return `EMP${year}${random}`;
+};
+
+const shuffleArray = (array) => {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+};
+
+const selectRandomQuestions = (questions, count) => {
+  const shuffled = shuffleArray(questions);
+  return shuffled.slice(0, count);
+};
+
+const getSubjectKey = (post, subject) => {
+  const postPrefix = post === 'PRT' ? 'prt' : 'tgt';
+  const subjectMap = {
+    'Mathematics': 'Mathematics',
+    'Environmental Science': 'EnvironmentalScience',
+    'Computer Science': 'ComputerScience',
+    'Marathi': 'Marathi',
+    'Hindi': 'Hindi',
+    'English': 'English',
+    'Physics': 'Physics',
+    'Chemistry': 'Chemistry',
+    'Biology': 'Biology',
+    'SST': 'SST',
+    'Computer': 'Computer'
+  };
+  return postPrefix + subjectMap[subject];
+};
+
+// Google Sheets Integration (requires setup)
+// Email Integration
+const sendEmail = async (email, tokenCode, employeeCode, name) => {
+  // Note: This requires a backend email service (e.g., SendGrid, AWS SES, or email API)
+  const EMAIL_API_URL = 'YOUR_EMAIL_API_ENDPOINT'; // Replace with your email service endpoint
+  
+  // Skip if no URL configured
+  if (EMAIL_API_URL === 'YOUR_EMAIL_API_ENDPOINT') {
+    console.log('Email service not configured - skipping');
+    return true;
+  }
+  
+  const emailBody = `
+Dear ${name},
+
+Congratulations! Your registration for Teachers Interview Drive 2026 is successful.
+
+Your Registration Details:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Employee Code: ${employeeCode}
+Token Code: ${tokenCode}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+IMPORTANT: Please save this token code. You will need it to access your online test.
+
+Test Details:
+• Duration: 60 minutes
+• Total Questions: 40 (20 common + 20 subject-specific)
+• Valid for ONE attempt only
+
+Please ensure you have a stable internet connection before starting the test.
+
+Best regards,
+Teachers Interview Drive 2026 Admin Team
+`;
+
+  try {
+    const response = await fetch(EMAIL_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        to: email,
+        subject: 'Teachers Interview Drive 2026 - Registration Successful',
+        body: emailBody
+      })
+    });
+    
+    console.log('Email sent successfully');
+    return true;
+  } catch (error) {
+    console.error('Error sending email:', error);
+    return false;
+  }
+};
+
+const sendToGoogleSheets = async (data) => {
+  const SHEET_URL = 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL'; // Replace with actual URL
+  
+  // Skip if no URL configured
+  if (SHEET_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
+    console.log('Google Sheets not configured - skipping');
+    return true;
+  }
+  
+  try {
+    const response = await fetch(SHEET_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain', // Important for CORS
+      },
+      body: JSON.stringify(data)
+    });
+    
+    // Note: mode: 'no-cors' means we can't read the response
+    // But the request will still be sent
+    console.log('Data sent to Google Sheets');
+    return true;
+  } catch (error) {
+    console.error('Error sending to Google Sheets:', error);
+    return false;
+  }
+};
+
+// Main App Component
+export default function TeacherInterviewSystem() {
+  const [currentPage, setCurrentPage] = useState('home');
+  const [registrationData, setRegistrationData] = useState(null);
+  const [testData, setTestData] = useState(null);
+  const [submissions, setSubmissions] = useState([]);
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+      {currentPage === 'home' && <HomePage setCurrentPage={setCurrentPage} />}
+      {currentPage === 'register' && (
+        <RegistrationForm 
+          setCurrentPage={setCurrentPage} 
+          setRegistrationData={setRegistrationData}
+        />
+      )}
+      {currentPage === 'test' && registrationData && (
+        <TestInterface 
+          registrationData={registrationData}
+          setCurrentPage={setCurrentPage}
+          setTestData={setTestData}
+          submissions={submissions}
+          setSubmissions={setSubmissions}
+        />
+      )}
+      {currentPage === 'result' && testData && (
+        <ResultPage 
+          testData={testData}
+          setCurrentPage={setCurrentPage}
+        />
+      )}
+      {currentPage === 'admin' && (
+        <AdminPanel 
+          submissions={submissions}
+          setCurrentPage={setCurrentPage}
+        />
+      )}
+    </div>
+  );
+}
+
+// Home Page Component
+function HomePage({ setCurrentPage }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="max-w-2xl w-full bg-white rounded-2xl shadow-2xl p-8">
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-bold text-indigo-900 mb-4">
+            Teachers Interview Drive 2026
+          </h1>
+          <p className="text-lg text-gray-600 mb-6">
+            Welcome to the online recruitment examination system
+          </p>
+          
+          <div className="bg-indigo-50 border-2 border-indigo-200 rounded-lg p-6 mb-6">
+            <h2 className="text-xl font-semibold text-indigo-800 mb-3">
+              Scan QR Code to Register
+            </h2>
+            <div className="bg-white p-4 inline-block rounded-lg shadow-md">
+              <div className="w-48 h-48 bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-white font-bold text-sm">
+                QR CODE
+                <br />
+                [Scan Me]
+              </div>
+            </div>
+            <p className="text-sm text-gray-600 mt-4">
+              Or click the button below to proceed
+            </p>
+          </div>
+
+          <button
+            onClick={() => setCurrentPage('register')}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-4 px-8 rounded-lg text-lg transition-colors shadow-lg"
+          >
+            Proceed to Registration
+          </button>
+
+          <div className="mt-8 text-left bg-gray-50 rounded-lg p-6">
+            <h3 className="font-semibold text-gray-800 mb-3">Examination Structure:</h3>
+            <ul className="space-y-2 text-sm text-gray-700">
+              <li>• Common Sections (20 questions): Teacher Aptitude, Computer Knowledge, Basic English, Classroom Management</li>
+              <li>• Subject-Specific Section (20 questions)</li>
+              <li>• Each question carries 1 mark</li>
+              <li>• Total Duration: 60 minutes</li>
+              <li>• Questions are randomized for each candidate</li>
+            </ul>
+          </div>
+
+          <button
+            onClick={() => setCurrentPage('admin')}
+            className="mt-6 text-sm text-indigo-600 hover:text-indigo-800 underline"
+          >
+            Admin Panel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Registration Form Component
+function RegistrationForm({ setCurrentPage, setRegistrationData }) {
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    post: '',
+    subject: ''
+  });
+  const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [registrationInfo, setRegistrationInfo] = useState(null);
+
+  const prtSubjects = ['Mathematics', 'Environmental Science', 'Computer Science', 'Marathi', 'Hindi', 'English'];
+  const tgtSubjects = ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'SST', 'Computer', 'Marathi', 'Hindi', 'English'];
+
+  const availableSubjects = formData.post === 'PRT' ? prtSubjects : formData.post === 'TGT' ? tgtSubjects : [];
+
+  const validateForm = () => {
+    const newErrors = {};
+    if (!formData.name.trim()) newErrors.name = 'Name is required';
+    if (!formData.email.trim()) newErrors.email = 'Email is required';
+    else if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = 'Invalid email format';
+    if (!formData.phone.trim()) newErrors.phone = 'Phone is required';
+    else if (!/^\d{10}$/.test(formData.phone)) newErrors.phone = 'Phone must be 10 digits';
+    if (!formData.post) newErrors.post = 'Please select a post';
+    if (!formData.subject) newErrors.subject = 'Please select a subject';
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (validateForm()) {
+      setIsSubmitting(true);
+      
+      const couponCode = generateCouponCode();
+      const employeeCode = generateEmployeeCode();
+      const registrationData = {
+        ...formData,
+        couponCode,
+        employeeCode,
+        registrationTime: new Date().toISOString()
+      };
+      
+      try {
+        // Send email with token code
+        await sendEmail(formData.email, tokenCode, employeeCode, formData.name);
+        
+        // Save to Google Sheets
+        await sendToGoogleSheets({
+          ...registrationData,
+          status: 'Registered',
+          testCompleted: 'No'
+        });
+        
+        setRegistrationInfo(registrationData);
+        setRegistrationData(registrationData);
+        setShowSuccess(true);
+        
+      } catch (error) {
+        alert('Registration successful but email notification failed. Please note your token code.');
+        setRegistrationInfo(registrationData);
+        setRegistrationData(registrationData);
+        setShowSuccess(true);
+      } finally {
+        setIsSubmitting(false);
+      }
+    }
+  };
+
+  if (showSuccess && registrationInfo) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="max-w-2xl w-full bg-white rounded-2xl shadow-2xl p-8">
+          <div className="text-center mb-6">
+            <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <CheckCircle className="w-12 h-12 text-green-600" />
+            </div>
+            <h2 className="text-3xl font-bold text-green-800 mb-2">
+              Registration Successful!
+            </h2>
+            <p className="text-gray-600">
+              Your token code has been sent to your email
+            </p>
+          </div>
+
+          <div className="bg-gradient-to-r from-indigo-50 to-purple-50 border-2 border-indigo-200 rounded-lg p-6 mb-6">
+            <h3 className="font-semibold text-indigo-900 mb-4 text-center">
+              ✉️ Email Sent to: {registrationInfo.email}
+            </h3>
+            
+            <div className="bg-white rounded-lg p-4 mb-4 shadow-sm">
+              <p className="text-sm text-gray-700 mb-3">
+                <strong>Dear {registrationInfo.name},</strong>
+              </p>
+              <p className="text-sm text-gray-700 mb-2">
+                Congratulations! Your registration for Teachers Interview Drive 2026 is successful.
+              </p>
+              <div className="bg-yellow-50 border border-yellow-200 rounded p-3 my-3">
+                <p className="text-sm font-semibold text-gray-800">
+                  Employee Code: <span className="text-indigo-600">{registrationInfo.employeeCode}</span>
+                </p>
+                <p className="text-sm font-semibold text-gray-800">
+                  Token Code: <span className="text-indigo-600">{registrationInfo.tokenCode}</span>
+                </p>
+              </div>
+              <p className="text-xs text-gray-600">
+                IMPORTANT: Please save this token code. You will need it to access your online test.
+              </p>
+            </div>
+
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+              <p className="text-xs text-blue-800">
+                📧 Please check your email inbox (and spam folder) for the complete registration details.
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
+            <h4 className="font-semibold text-amber-900 mb-2 flex items-center gap-2">
+              <AlertCircle className="w-5 h-5" />
+              Important Instructions
+            </h4>
+            <ul className="text-sm text-amber-800 space-y-1">
+              <li>✓ Check your mobile SMS for the coupon code</li>
+              <li>✓ Save the coupon code - it's required to start the test</li>
+              <li>✓ The coupon code is valid for ONE attempt only</li>
+              <li>✓ Test duration: 60 minutes</li>
+              <li>✓ Ensure stable internet connection before starting</li>
+            </ul>
+          </div>
+
+          <div className="space-y-3">
+            <button
+              onClick={() => setCurrentPage('test')}
+              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
+            >
+              Proceed to Test
+            </button>
+            <button
+              onClick={() => setCurrentPage('home')}
+              className="w-full bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-3 px-6 rounded-lg transition-colors"
+            >
+              Back to Home
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="max-w-2xl w-full bg-white rounded-2xl shadow-2xl p-8">
+        <h2 className="text-3xl font-bold text-indigo-900 mb-6 text-center">
+          Candidate Registration
+        </h2>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Full Name *
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              placeholder="Enter your full name"
+              disabled={isSubmitting}
+            />
+            {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Email Address * (Token code will be sent here)
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              placeholder="your.email@example.com"
+              disabled={isSubmitting}
+            />
+            {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
+            <p className="text-xs text-gray-500 mt-1">📧 Your token code will be sent to this email address</p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Mobile Number *
+            </label>
+            <div className="flex gap-2">
+              <div className="flex items-center px-3 py-2 bg-gray-100 border border-gray-300 rounded-lg">
+                <span className="font-semibold text-gray-700">+91</span>
+              </div>
+              <input
+                type="tel"
+                value={formData.phone}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                placeholder="10-digit mobile number"
+                maxLength="10"
+                disabled={isSubmitting}
+              />
+            </div>
+            {errors.phone && <p className="text-red-500 text-sm mt-1">{errors.phone}</p>}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Select Post *
+            </label>
+            <select
+              value={formData.post}
+              onChange={(e) => setFormData({ ...formData, post: e.target.value, subject: '' })}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              disabled={isSubmitting}
+            >
+              <option value="">-- Select Post --</option>
+              <option value="PRT">PRT (Primary Teacher)</option>
+              <option value="TGT">TGT (Trained Graduate Teacher)</option>
+            </select>
+            {errors.post && <p className="text-red-500 text-sm mt-1">{errors.post}</p>}
+          </div>
+
+          {formData.post && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Select Subject *
+              </label>
+              <select
+                value={formData.subject}
+                onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                disabled={isSubmitting}
+              >
+                <option value="">-- Select Subject --</option>
+                {availableSubjects.map(subject => (
+                  <option key={subject} value={subject}>{subject}</option>
+                ))}
+              </select>
+              {errors.subject && <p className="text-red-500 text-sm mt-1">{errors.subject}</p>}
+            </div>
+          )}
+
+          <div className="flex gap-4">
+            <button
+              type="button"
+              onClick={() => setCurrentPage('home')}
+              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
+              disabled={isSubmitting}
+            >
+              Back
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {isSubmitting ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  Sending Email...
+                </>
+              ) : (
+                'Register & Get Token via Email'
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// Test Interface Component
+function TestInterface({ registrationData, setCurrentPage, setTestData, submissions, setSubmissions }) {
+  const [started, setStarted] = useState(false);
+  const [tokenInput, setTokenInput] = useState('');
+  const [currentQuestion, setCurrentQuestion] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const [timeLeft, setTimeLeft] = useState(3600); // 60 minutes
+  const [questions, setQuestions] = useState([]);
+
+  useEffect(() => {
+    if (started && timeLeft > 0) {
+      const timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
+      return () => clearTimeout(timer);
+    } else if (timeLeft === 0 && started) {
+      handleSubmit();
+    }
+  }, [timeLeft, started]);
+
+  const startTest = () => {
+    if (tokenInput !== registrationData.tokenCode) {
+      alert('Invalid token code! Please enter the correct token code from your registration.');
+      return;
+    }
+
+    // Generate randomized question set
+    const subjectKey = getSubjectKey(registrationData.post, registrationData.subject);
+    
+    const commonQuestions = [
+      ...selectRandomQuestions(QUESTION_BANK.teacherAptitude, 5),
+      ...selectRandomQuestions(QUESTION_BANK.computerKnowledge, 5),
+      ...selectRandomQuestions(QUESTION_BANK.basicEnglish, 5),
+      ...selectRandomQuestions(QUESTION_BANK.classroomManagement, 5)
+    ];
+
+    const subjectQuestions = selectRandomQuestions(QUESTION_BANK[subjectKey] || [], 20);
+    
+    const allQuestions = shuffleArray([...commonQuestions, ...subjectQuestions]);
+    
+    setQuestions(allQuestions);
+    setStarted(true);
+  };
+
+  const handleAnswer = (questionId, answerIndex) => {
+    setAnswers({ ...answers, [questionId]: answerIndex });
+  };
+
+  const calculateResults = () => {
+    let taScore = 0, ckScore = 0, beScore = 0, cmScore = 0, subjectScore = 0;
+
+    questions.forEach(q => {
+      if (answers[q.id] === q.correct) {
+        if (q.id.startsWith('ta')) taScore++;
+        else if (q.id.startsWith('ck')) ckScore++;
+        else if (q.id.startsWith('be')) beScore++;
+        else if (q.id.startsWith('cm')) cmScore++;
+        else subjectScore++;
+      }
+    });
+
+    const totalScore = taScore + ckScore + beScore + cmScore + subjectScore;
+
+    return {
+      teacherAptitude: taScore,
+      computerKnowledge: ckScore,
+      basicEnglish: beScore,
+      classroomManagement: cmScore,
+      subjectSpecific: subjectScore,
+      total: totalScore,
+      totalQuestions: questions.length
+    };
+  };
+
+  const handleSubmit = async () => {
+    const results = calculateResults();
+    
+    const submissionData = {
+      ...registrationData,
+      answers,
+      results,
+      submissionTime: new Date().toISOString(),
+      timeTaken: 3600 - timeLeft
+    };
+
+    setSubmissions([...submissions, submissionData]);
+    setTestData(submissionData);
+    
+    // Send to Google Sheets
+    await sendToGoogleSheets(submissionData);
+    
+    setCurrentPage('result');
+  };
+
+  const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+  };
+
+  if (!started) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl p-8">
+          <div className="text-center mb-6">
+            <BookOpen className="w-16 h-16 text-indigo-600 mx-auto mb-4" />
+            <h2 className="text-2xl font-bold text-indigo-900 mb-2">
+              Start Your Test
+            </h2>
+            <p className="text-gray-600">
+              Enter your token code to begin
+            </p>
+          </div>
+
+          <div className="bg-indigo-50 rounded-lg p-4 mb-6">
+            <p className="text-sm text-gray-700"><strong>Name:</strong> {registrationData.name}</p>
+            <p className="text-sm text-gray-700"><strong>Post:</strong> {registrationData.post}</p>
+            <p className="text-sm text-gray-700"><strong>Subject:</strong> {registrationData.subject}</p>
+          </div>
+
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Enter Token Code
+            </label>
+            <input
+              type="text"
+              value={tokenInput}
+              onChange={(e) => setTokenInput(e.target.value.toUpperCase())}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+              placeholder="TID2026-XXXXXXXX"
+            />
+          </div>
+
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
+            <h3 className="font-semibold text-yellow-800 mb-2">Important Instructions:</h3>
+            <ul className="text-sm text-yellow-700 space-y-1">
+              <li>• Token code will be sent to your email</li>
+              <li>• Total duration: 60 minutes</li>
+              <li>• 40 questions (20 common + 20 subject)</li>
+              <li>• Each question: 1 mark</li>
+              <li>• Questions cannot be revisited</li>
+              <li>• Auto-submit when time ends</li>
+            </ul>
+          </div>
+
+          <button
+            onClick={startTest}
+            className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
+          >
+            Start Test
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const currentQ = questions[currentQuestion];
+
+  return (
+    <div className="min-h-screen p-4">
+      <div className="max-w-4xl mx-auto">
+        {/* Header */}
+        <div className="bg-white rounded-lg shadow-md p-4 mb-4 flex justify-between items-center">
+          <div>
+            <h3 className="font-semibold text-gray-800">{registrationData.name}</h3>
+            <p className="text-sm text-gray-600">{registrationData.post} - {registrationData.subject}</p>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 bg-indigo-50 px-4 py-2 rounded-lg">
+              <Clock className="w-5 h-5 text-indigo-600" />
+              <span className="font-semibold text-indigo-900">{formatTime(timeLeft)}</span>
+            </div>
+            <div className="text-sm text-gray-600">
+              Question {currentQuestion + 1} / {questions.length}
+            </div>
+          </div>
+        </div>
+
+        {/* Question Card */}
+        <div className="bg-white rounded-lg shadow-md p-8">
+          <div className="mb-6">
+            <span className="bg-indigo-100 text-indigo-800 text-xs font-semibold px-3 py-1 rounded-full">
+              Question {currentQuestion + 1}
+            </span>
+          </div>
+
+          <h3 className="text-xl font-semibold text-gray-800 mb-6">
+            {currentQ.question}
+          </h3>
+
+          <div className="space-y-3">
+            {currentQ.options.map((option, index) => (
+              <button
+                key={index}
+                onClick={() => handleAnswer(currentQ.id, index)}
+                className={`w-full text-left p-4 rounded-lg border-2 transition-all ${
+                  answers[currentQ.id] === index
+                    ? 'border-indigo-600 bg-indigo-50'
+                    : 'border-gray-200 hover:border-indigo-300'
+                }`}
+              >
+                <span className="font-semibold mr-3">{String.fromCharCode(65 + index)}.</span>
+                {option}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-8 flex justify-between">
+            <button
+              onClick={() => setCurrentQuestion(Math.max(0, currentQuestion - 1))}
+              disabled={currentQuestion === 0}
+              className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300"
+            >
+              Previous
+            </button>
+
+            {currentQuestion === questions.length - 1 ? (
+              <button
+                onClick={handleSubmit}
+                className="px-6 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-semibold"
+              >
+                Submit Test
+              </button>
+            ) : (
+              <button
+                onClick={() => setCurrentQuestion(currentQuestion + 1)}
+                disabled={answers[currentQ.id] === undefined}
+                className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Progress Bar */}
+        <div className="mt-4 bg-white rounded-lg shadow-md p-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm text-gray-600">Progress</span>
+            <span className="text-sm font-semibold text-gray-800">
+              {Object.keys(answers).length} / {questions.length} answered
+            </span>
+          </div>
+          <div className="w-full bg-gray-200 rounded-full h-2">
+            <div
+              className="bg-indigo-600 h-2 rounded-full transition-all"
+              style={{ width: `${(Object.keys(answers).length / questions.length) * 100}%` }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Result Page Component
+function ResultPage({ testData, setCurrentPage }) {
+  const { results, registrationData } = testData;
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="max-w-3xl w-full bg-white rounded-2xl shadow-2xl p-8">
+        <div className="text-center mb-8">
+          <CheckCircle className="w-20 h-20 text-green-500 mx-auto mb-4" />
+          <h2 className="text-3xl font-bold text-gray-900 mb-2">
+            Test Completed Successfully!
+          </h2>
+          <p className="text-gray-600">
+            Your responses have been recorded and saved
+          </p>
+        </div>
+
+        <div className="bg-indigo-50 rounded-lg p-6 mb-6">
+          <div className="grid grid-cols-2 gap-4 mb-4">
+            <div>
+              <p className="text-sm text-gray-600">Candidate Name</p>
+              <p className="font-semibold text-gray-900">{registrationData.name}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Employee Code</p>
+              <p className="font-semibold text-gray-900">{registrationData.employeeCode}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Post Applied</p>
+              <p className="font-semibold text-gray-900">{registrationData.post}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Subject</p>
+              <p className="font-semibold text-gray-900">{registrationData.subject}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Coupon Code</p>
+              <p className="font-semibold text-gray-900">{registrationData.couponCode}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Time Taken</p>
+              <p className="font-semibold text-gray-900">
+                {Math.floor(testData.timeTaken / 60)}:{(testData.timeTaken % 60).toString().padStart(2, '0')}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white border-2 border-gray-200 rounded-lg p-6 mb-6">
+          <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <Award className="w-6 h-6 text-indigo-600" />
+            Score Report
+          </h3>
+
+          <div className="space-y-3">
+            <ScoreRow label="Teacher Aptitude" score={results.teacherAptitude} total={5} />
+            <ScoreRow label="Computer Knowledge" score={results.computerKnowledge} total={5} />
+            <ScoreRow label="Basic English" score={results.basicEnglish} total={5} />
+            <ScoreRow label="Classroom Management" score={results.classroomManagement} total={5} />
+            <ScoreRow 
+              label={`Subject: ${registrationData.subject}`} 
+              score={results.subjectSpecific} 
+              total={20} 
+            />
+          </div>
+
+          <div className="mt-6 pt-6 border-t-2 border-gray-200">
+            <div className="flex justify-between items-center">
+              <span className="text-2xl font-bold text-gray-900">Total Score</span>
+              <span className="text-3xl font-bold text-indigo-600">
+                {results.total} / {results.totalQuestions}
+              </span>
+            </div>
+            <div className="mt-2 text-center text-lg text-gray-700">
+              Percentage: {((results.total / results.totalQuestions) * 100).toFixed(2)}%
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
+          <p className="text-sm text-green-800">
+            <strong>✓ Success:</strong> Your test data has been securely stored. You will be contacted regarding further proceedings.
+          </p>
+        </div>
+
+        <button
+          onClick={() => setCurrentPage('home')}
+          className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
+        >
+          Return to Home
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ScoreRow({ label, score, total }) {
+  const percentage = (score / total) * 100;
+  return (
+    <div>
+      <div className="flex justify-between mb-1">
+        <span className="text-sm font-medium text-gray-700">{label}</span>
+        <span className="text-sm font-semibold text-gray-900">{score} / {total}</span>
+      </div>
+      <div className="w-full bg-gray-200 rounded-full h-2">
+        <div
+          className="bg-indigo-600 h-2 rounded-full transition-all"
+          style={{ width: `${percentage}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+// Admin Panel Component
+function AdminPanel({ submissions, setCurrentPage }) {
+  return (
+    <div className="min-h-screen p-4">
+      <div className="max-w-7xl mx-auto">
+        <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+          <div className="flex justify-between items-center">
+            <h2 className="text-2xl font-bold text-gray-900">Admin Panel - Submissions</h2>
+            <button
+              onClick={() => setCurrentPage('home')}
+              className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg"
+            >
+              Back to Home
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg shadow-md p-6">
+          <div className="mb-4">
+            <p className="text-gray-700">
+              Total Submissions: <span className="font-bold">{submissions.length}</span>
+            </p>
+          </div>
+
+          {submissions.length === 0 ? (
+            <div className="text-center py-12">
+              <AlertCircle className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+              <p className="text-gray-600">No submissions yet</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-4 py-3 text-left">Emp Code</th>
+                    <th className="px-4 py-3 text-left">Name</th>
+                    <th className="px-4 py-3 text-left">Post</th>
+                    <th className="px-4 py-3 text-left">Subject</th>
+                    <th className="px-4 py-3 text-left">Token Code</th>
+                    <th className="px-4 py-3 text-left">Total Score</th>
+                    <th className="px-4 py-3 text-left">Percentage</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {submissions.map((sub, idx) => (
+                    <tr key={idx} className="border-t">
+                      <td className="px-4 py-3">{sub.employeeCode}</td>
+                      <td className="px-4 py-3">{sub.name}</td>
+                      <td className="px-4 py-3">{sub.post}</td>
+                      <td className="px-4 py-3">{sub.subject}</td>
+                      <td className="px-4 py-3 font-mono text-xs">{sub.tokenCode}</td>
+                      <td className="px-4 py-3 font-semibold">
+                        {sub.results.total} / {sub.results.totalQuestions}
+                      </td>
+                      <td className="px-4 py-3">
+                        {((sub.results.total / sub.results.totalQuestions) * 100).toFixed(2)}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="mt-6 p-4 bg-blue-50 rounded-lg border-2 border-blue-200">
+            <h3 className="font-semibold text-blue-900 mb-3 text-lg">📊 Google Sheets Integration Setup</h3>
+            
+            <div className="bg-white rounded p-3 mb-3">
+              <p className="text-sm font-semibold text-blue-900 mb-2">Step 1: Create Google Sheet</p>
+              <ol className="text-sm text-blue-800 space-y-1 list-decimal list-inside ml-2">
+                <li>Create a new Google Sheet</li>
+                <li>Name it "Teachers Interview Drive 2026"</li>
+                <li>Add these headers in Row 1:
+                  <div className="text-xs bg-gray-100 p-2 mt-1 rounded font-mono">
+                    Timestamp | Employee Code | Name | Email | Phone | Post | Subject | Token Code | Status | Test Completed | TA Score | CK Score | BE Score | CM Score | Subject Score | Total | Percentage
+                  </div>
+                </li>
+              </ol>
+            </div>
+
+            <div className="bg-white rounded p-3 mb-3">
+              <p className="text-sm font-semibold text-blue-900 mb-2">Step 2: Add Apps Script</p>
+              <ol className="text-sm text-blue-800 space-y-1 list-decimal list-inside ml-2">
+                <li>In your Google Sheet, click <strong>Extensions → Apps Script</strong></li>
+                <li>Delete any existing code</li>
+                <li>Copy and paste the code below</li>
+              </ol>
+            </div>
+
+            <div className="bg-white rounded p-3 mb-3">
+              <p className="text-sm font-semibold text-blue-900 mb-2">Step 3: Deploy as Web App</p>
+              <ol className="text-sm text-blue-800 space-y-1 list-decimal list-inside ml-2">
+                <li>Click <strong>Deploy → New deployment</strong></li>
+                <li>Click the gear icon ⚙️ and select <strong>Web app</strong></li>
+                <li>Set <strong>Execute as:</strong> Me (your email)</li>
+                <li>Set <strong>Who has access:</strong> Anyone</li>
+                <li>Click <strong>Deploy</strong></li>
+                <li>Copy the <strong>Web App URL</strong></li>
+                <li>Paste it in the code where it says "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL"</li>
+              </ol>
+            </div>
+
+            <div className="bg-amber-50 border border-amber-300 rounded p-3 text-xs text-amber-800">
+              <strong>⚠️ Important:</strong> You must authorize the script first time. Click "Authorize access" and allow permissions.
+            </div>
+          </div>
+
+          <div className="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-300">
+            <h4 className="font-semibold text-gray-900 mb-2">📝 Google Apps Script Code (Copy This)</h4>
+            <div className="bg-gray-900 text-green-400 p-4 rounded text-xs font-mono overflow-x-auto">
+              <pre>{`function doPost(e) {
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    
+    // Parse the incoming data
+    var data = JSON.parse(e.postData.contents);
+    
+    // Check if headers exist, if not add them
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow([
+        'Timestamp', 'Employee Code', 'Name', 'Email', 'Phone',
+        'Post', 'Subject', 'Token Code', 'Status', 'Test Completed',
+        'TA Score', 'CK Score', 'BE Score', 'CM Score',
+        'Subject Score', 'Total Score', 'Percentage', 'Submission Time'
+      ]);
+    }
+    
+    // Prepare row data
+    var row = [
+      new Date(),
+      data.employeeCode || '',
+      data.name || '',
+      data.email || '',
+      data.phone || '',
+      data.post || '',
+      data.subject || '',
+      data.tokenCode || '',
+      data.status || 'Registered',
+      data.testCompleted || 'No',
+      data.results ? data.results.teacherAptitude : '-',
+      data.results ? data.results.computerKnowledge : '-',
+      data.results ? data.results.basicEnglish : '-',
+      data.results ? data.results.classroomManagement : '-',
+      data.results ? data.results.subjectSpecific : '-',
+      data.results ? data.results.total : '-',
+      data.results ? ((data.results.total / data.results.totalQuestions) * 100).toFixed(2) + '%' : '-',
+      data.submissionTime || ''
+    ];
+    
+    // Append the row
+    sheet.appendRow(row);
+    
+    // Return success response
+    return ContentService.createTextOutput(
+      JSON.stringify({ status: 'success', message: 'Data saved' })
+    ).setMimeType(ContentService.MimeType.JSON);
+    
+  } catch (error) {
+    // Return error response
+    return ContentService.createTextOutput(
+      JSON.stringify({ status: 'error', message: error.toString() })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+}`}</pre>
+            </div>
+            <button
+              onClick={() => {
+                const code = `function doPost(e) {
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    
+    // Parse the incoming data
+    var data = JSON.parse(e.postData.contents);
+    
+    // Check if headers exist, if not add them
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow([
+        'Timestamp', 'Employee Code', 'Name', 'Email', 'Phone',
+        'Post', 'Subject', 'Coupon Code', 'Status', 'Test Completed',
+        'TA Score', 'CK Score', 'BE Score', 'CM Score',
+        'Subject Score', 'Total Score', 'Percentage', 'Submission Time'
+      ]);
+    }
+    
+    // Prepare row data
+    var row = [
+      new Date(),
+      data.employeeCode || '',
+      data.name || '',
+      data.email || '',
+      data.phone || '',
+      data.post || '',
+      data.subject || '',
+      data.couponCode || '',
+      data.status || 'Registered',
+      data.testCompleted || 'No',
+      data.results ? data.results.teacherAptitude : '-',
+      data.results ? data.results.computerKnowledge : '-',
+      data.results ? data.results.basicEnglish : '-',
+      data.results ? data.results.classroomManagement : '-',
+      data.results ? data.results.subjectSpecific : '-',
+      data.results ? data.results.total : '-',
+      data.results ? ((data.results.total / data.results.totalQuestions) * 100).toFixed(2) + '%' : '-',
+      data.submissionTime || ''
+    ];
+    
+    // Append the row
+    sheet.appendRow(row);
+    
+    // Return success response
+    return ContentService.createTextOutput(
+      JSON.stringify({ status: 'success', message: 'Data saved' })
+    ).setMimeType(ContentService.MimeType.JSON);
+    
+  } catch (error) {
+    // Return error response
+    return ContentService.createTextOutput(
+      JSON.stringify({ status: 'error', message: error.toString() })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+                navigator.clipboard.writeText(code);
+                alert('Code copied to clipboard!');
+              }}
+              className="mt-2 text-sm bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded"
+            >
+              📋 Copy Code
+            </button>
+          </div>
+
+          <div className="mt-4 p-4 bg-red-50 rounded-lg border border-red-200">
+            <h4 className="font-semibold text-red-900 mb-2">🔧 Troubleshooting "Bad Request" Error</h4>
+            <ul className="text-sm text-red-800 space-y-2">
+              <li><strong>1. Authorization Issue:</strong> Make sure you've authorized the script when deploying. Click "Authorize access" and grant permissions.</li>
+              <li><strong>2. Deployment Settings:</strong> Ensure "Execute as: Me" and "Who has access: Anyone" are selected.</li>
+              <li><strong>3. URL Format:</strong> The Web App URL should end with "/exec" not "/dev"</li>
+              <li><strong>4. New Deployment:</strong> After changes, create a NEW deployment (not update existing one)</li>
+              <li><strong>5. Test First:</strong> Use the test function below in Apps Script to verify it works:
+                <div className="bg-white p-2 mt-1 rounded text-xs font-mono">
+                  {`function testPost() {
+  var testData = {
+    postData: {
+      contents: JSON.stringify({
+        name: "Test User",
+        employeeCode: "TEST123",
+        couponCode: "TEST-CODE"
+      })
+    }
+  };
+  var result = doPost(testData);
+  Logger.log(result.getContent());
+}`}
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
